@@ -45,7 +45,11 @@
   function decide(value) {
     saveChoice(value);
     removeBanner();
-    if (value === "accepted") { loadServices(); }
+    if (value === "accepted" && window.hagisConsent !== "accepted") { loadServices(); }
+    if (value === "rejected") {
+      if (window.hagisConsent === "accepted") { location.reload(); }
+      window.hagisConsent = "rejected";
+    }
   }
 
   function buildBanner() {
@@ -53,31 +57,37 @@
     banner.id = "consent-banner";
     banner.setAttribute("role", "dialog");
     banner.setAttribute("aria-live", "polite");
-    banner.setAttribute("aria-label", "Hinweis zu Cookies und Diensten");
+    var english = document.documentElement.lang === "en";
+    banner.setAttribute("aria-label", english ? "Cookies and external services" : "Hinweis zu Cookies und Diensten");
 
     banner.innerHTML =
       '<div class="consent-inner">' +
         '<div class="consent-text">' +
-          '<strong>Wir respektieren Deine Privatsphäre.</strong> ' +
-          'Wir setzen nur notwendige Cookies. Zusätzlich möchten wir ' +
-          'Statistik (Google Analytics) sowie externe Inhalte (Google Maps, ' +
-          'Bewertungen, Social-Feed) laden – diese übertragen Daten an ' +
-          'Dritte. Das passiert nur mit Deiner Zustimmung. Mehr dazu in der ' +
-          '<a href="datenschutz.html">Datenschutzerklärung</a>.' +
+          (english
+            ? '<strong>Cookies at Hagis</strong>With your permission, we load Google Analytics, maps, reviews and social media. This shares data with third parties. <a href="datenschutz.html">Privacy policy</a>'
+            : '<strong>Cookies bei Hagis</strong>Nur mit Ihrer Zustimmung laden wir Google Analytics, Karten, Bewertungen und Social Media. Dabei gehen Daten an Dritte. <a href="datenschutz.html">Datenschutz</a>') +
         '</div>' +
         '<div class="consent-actions">' +
-          '<button type="button" id="consent-reject" class="consent-btn consent-btn--ghost">Ablehnen</button>' +
-          '<button type="button" id="consent-accept" class="consent-btn consent-btn--primary">Alle akzeptieren</button>' +
+          '<button type="button" id="consent-reject" class="consent-btn consent-btn--ghost">' + (english ? 'Reject' : 'Ablehnen') + '</button>' +
+          '<button type="button" id="consent-accept" class="consent-btn consent-btn--primary">' + (english ? 'Accept all' : 'Alle akzeptieren') + '</button>' +
         '</div>' +
       '</div>';
 
-    document.body.appendChild(banner);
+    document.body.prepend(banner);
+
 
     document.getElementById("consent-accept")
       .addEventListener("click", function () { decide("accepted"); });
     document.getElementById("consent-reject")
       .addEventListener("click", function () { decide("rejected"); });
   }
+
+  document.addEventListener("hagis-language-change", function () {
+    if (document.getElementById("consent-banner")) {
+      removeBanner();
+      buildBanner();
+    }
+  });
 
   function showBanner() {
     if (document.body) { buildBanner(); }
@@ -86,8 +96,9 @@
 
   // Erlaubt das erneute Öffnen der Auswahl (z. B. Link im Footer)
   window.openConsentSettings = function () {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-    location.reload();
+    removeBanner();
+    buildBanner();
+    document.getElementById("consent-reject").focus();
   };
 
   // Footer-Links mit Klasse "js-consent-settings" verdrahten
